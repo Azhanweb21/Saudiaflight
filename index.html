@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Saudia — Flight Booking Flow (Demo)</title>
+  <style>
+    :root{
+      --brand:#006c66;        /* Saudia green */
+      --brand-2:#b28c3b;      /* Saudia gold */
+      --ink:#0d1b1e;
+      --muted:#5b6b73;
+      --bg:#f5f7f6;
+      --card:#ffffff;
+      --danger:#b00020;
+      --ok:#0f7b6c;
+      --ring: 0 0 0 3px rgba(0,108,102,0.18);
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;background:transparent(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial}
+    a{color:var(--brand);text-decoration:none}
+    .container{max-width:1200px;margin:0 auto;padding:24px}
+
+    /* Header */
+    header{position:sticky;top:0;z-index:5;background:transparent;backdrop-filter:saturate(180%) blur(14px);border-bottom:1px solid #e6ecea}
+    .header-inner{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:12px 24px}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:700;color:var(--brand)}
+    .mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--brand),#01998f);position:relative;box-shadow:0 6px 16px rgba(0,0,0,0.08)}
+    .mark:after{content:"✈";position:absolute;inset:0;display:grid;place-items:center;color:white;font-size:18px}
+
+    /* Stepper (pure CSS via :target) */
+    .stepper{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:12px 24px;background:#fff}
+    .stepper a{display:flex;gap:10px;align-items:center;justify-content:center;padding:10px 8px;border-radius:999px;border:1px solid #e3e9e7;background:var(--card);color:#3a4a50;font-weight:600}
+    .stepper a .num{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#eef3f2;color:#264b49}
+    .stepper a.active,.stepper a:hover{border-color:var(--brand);box-shadow:var(--ring)}
+    .stepper a.active .num{background:var(--brand);color:#fff}
+
+    /* Layout */
+    .layout{display:grid;grid-template-columns:1fr 340px;gap:20px}
+    @media (max-width: 980px){.layout{grid-template-columns:1fr}}
+
+    /* Cards */
+    .card{background:var(--card);border:1px solid #e7edeb;border-radius:var(--radius);box-shadow:0 6px 20px rgba(0,0,0,0.05)}
+    .card .hd{padding:18px 20px;border-bottom:1px solid #edf3f1;font-weight:700}
+    .card .bd{padding:18px 20px}
+
+    /* Form primitives */
+    label{font-weight:600;color:#2e4045}
+    .grid{ grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));}
+    .grid.cols-2{grid-template-columns:repeat(2,1fr)}
+    .grid.cols-3{grid-template-columns:repeat(3,1fr)}
+    @media (max-width:720px){.grid.cols-2,.grid.cols-3{grid-template-columns:1fr}}
+    .field{display:grid;gap:6px}
+    input,select{height:46px;border-radius:12px;border:1px solid #dfe8e5;padding:0 12px;background:#fff;outline:none}
+    input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:var(--ring)}
+    .btn{height:46px;border-radius:999px;border:1px solid transparent;padding:0 18px;font-weight:700;display:inline-grid;place-items:center;cursor:pointer}
+    .btn.primary {background:var(--brand);color:#fff} 
+    .btn.ghost{background:#f0f5f4;color:#1f3735;border-color:#e1e9e7}
+    .btn.gold{background:var(--brand-2);color:#1b1608}
+    .btn.full{width:100%}
+
+
+    /* Price summary */
+    .summary{position:sticky;top:86px}
+    .row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;color:#334a4a}
+    .row.total{border-top:1px dashed #e6ecea;margin-top:8px;padding-top:12px;font-weight:800;font-size:1.1rem}
+    .tag{display:inline-flex;align-items:center;gap:6px;border-radius:999px;background:#eef6f5;color:#1d4f4b;padding:6px 10px;font-size:.88rem}
+
+    /* Flight list */
+    .flight{display:grid;grid-template-columns:1fr auto;gap:10px;border:1px solid #e8eeec;border-radius:14px;padding:14px;margin-bottom:12px}
+    .flight:hover{box-shadow:0 10px 26px rgba(0,0,0,0.06)}
+    .seg{display:flex;gap:18px;align-items:center}
+    .seg .time{font-size:1.25rem;font-weight:800}
+    .seg .city{font-weight:700;color:#294b4a}
+    .seg small{color:#5c6a69}
+    .fare{display:grid;justify-items:end}
+    .fare .price{font-size:1.2rem;font-weight:800}
+
+    /* Seat map */
+    .seats{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;max-width:520px}
+    .seat{position:relative}
+    .seat input{position:absolute;opacity:0}
+    .seat label{display:grid;place-items:center;height:36px;border-radius:8px;border:1px solid #d7e3e0;background:#fff;cursor:pointer}
+    .seat input:checked + label{background:var(--brand);color:#fff;border-color:var(--brand)}
+    .seat label.unavailable{background:#edf1f0;color:#9aa7a5;border-style:dashed;cursor:not-allowed}
+
+    /* Pills */
+    .pills{display:flex;flex-wrap:wrap;gap:10px}
+    .pill{padding:8px 12px;border:1px solid #e2eae7;border-radius:999px;background:#fff;color:#274546;font-weight:600}
+
+
+
+    /* Hide/show sections via :target */
+    section{display:none}
+    section:target{display:block}
+    /* default */
+    #search:target ~ .stepper a[href="#search"],
+    #select:target ~ .stepper a[href="#select"],
+    #travellers:target ~ .stepper a[href="#travellers"],
+    #seats:target ~ .stepper a[href="#seats"],
+    #extras:target ~ .stepper a[href="#extras"],
+    #payment:target ~ .stepper a[href="#payment"],
+    #confirm:target ~ .stepper a[href="#confirm"]{background:#fff;border-color:var(--brand);box-shadow:var(--ring)}
+
+    /* helper */
+    .muted{color:var(--muted)}
+    .note{padding:10px 12px;border-radius:12px;background:#f0f5f4;border:1px dashed #cfe0dc}
+    .flag{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:10px;background:#f7f2e6;color:#856404;border:1px solid #ead9a8}
+
+    /* Badges for cabins */
+    .badge{display:inline-block;padding:3px 8px;border-radius:999px;border:1px solid #e5ecea;background:#fff;color:#2e4748;font-size:.8rem;font-weight:700}
+    .badge.prem{background:#102b2a;color:#d3f0ea;border-color:#0a2524}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand"><div class="mark"></div><span></span></div>
+      <nav class="pills" aria-label="Utility">
+        <span class="pill">Manage</span>
+        <span class="pill">Check-in</span>
+        <span class="pill">Support</span>
+      </nav>
+    </div>
+
+  <!-- SEARCH -->
+  <section id="search">
+    <div class="container layout">
+      <main>
+        <div class="card">
+          <div class="hd">Search flights</div>
+          <div class="bd grid cols-2">
+            <div class="grid cols-2">
+              <div class="field">
+                <label for="from">From</label>
+                <input id="from"  value="London"  placeholder="London" />
+              </div>
+              <div class="field">
+                <label for="to">To</label>
+                <input id="to" value="Jeddah" placeholder="Jeddah" />
+              </div>
+              <div class="field">
+                <label for="depart">Departure</label>
+                <input id="depart" value="2025-10-21" type="date" />
+              </div>
+              <div class="field">
+                <label for="return">Return</label>
+                <input id="return" value="2025-10-30" type="date" />
+              </div>
+              <div class="field">
+                <label for="pax">Passengers</label>
+                <select id="pax"><option>1 Adult</option><option>2 Adults</option><option>3 Adults</option><option>Family (2+2)</option></select>
+              </div>
+              <div class="field">
+                <label for="cabin">Cabin</label>
+                <select id="cabin"><option>Economy</option><option>Premium Economy</option><option>Business</option><option>First</option></select>
+              </div>
+            </div>
+            <div>
+        
+              
+            </div>
+
+            <a style="margin-top: 12px;"  class="btn primary full" href="#select">Find flights</a>
+          </div>
+        </div>
+
+        
+
+        <div style="height:16px"></div>
+        <div class="card">
+          <div class="hd">Popular routes</div>
+          <div class="bd pills">
+            <span class="pill">Jeddah ⇄ Riyadh</span>
+            <span class="pill">Jeddah ⇄ Karachi</span>
+            <span class="pill">Riyadh ⇄ Dubai</span>
+            <span class="pill">Jeddah ⇄ London</span>
+          </div>
+        </div>
+      </main>
+      <aside class="summary card">
+        <div class="hd">Price summary</div>
+        <div class="bd">
+          <div class="row"><span>Base fare</span><strong>—</strong></div>
+          <div class="row"><span>Taxes & fees</span><strong>—</strong></div>
+          <div class="row total"><span>Total</span><strong>—</strong></div>
+          <div style="height:8px"></div>
+          <span class="tag">Step 1 of 6</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- SELECT -->
+  <section id="select">
+    <div class="container layout">
+      <main>
+        <div class="card">
+          <div class="hd">Select your outbound flight —  LDN → JED</div>
+          <div class="bd">
+            <div class="flight">
+              <div class="seg">
+                <div>
+                  <div class="time">07:20</div>
+                  <div class="city">JED</div>
+                  <small>SV 702 • 3h 15m • Nonstop</small>
+                </div>
+                <div>—</div>
+                <div>
+                  <div class="time">12:35</div>
+                  <div class="city">KHI</div>
+                  <small>Airbus A320</small>
+                </div>
+                <div class="pill">Baggage: 1×23kg</div>
+              </div>
+              <div class="fare">
+                <span class="badge">Economy Saver</span>
+                <div class="price">SAR 790</div>
+
+                <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+                  <img style="width:22px; cursor:pointer;" src="https://cdn-icons-png.freepik.com/512/12172/12172790.png" alt="">
+                  <a class="btn primary" href="#travellers">Choose</a>
+                </div>
+
+                 
+                
+              </div>
+            </div>
+            <div class="flight">
+              <div class="seg">
+                <div>
+                  <div class="time">13:45</div>
+                  <div class="city">LDN</div>
+                  <small>SV 704 • 3h 20m • Nonstop</small>
+                </div>
+                <div>—</div>
+                <div>
+                  <div class="time">18:05</div>
+                  <div class="city">JED</div>
+                  <small>Boeing 787-9</small>
+                </div>
+                <div class="pill">Wi‑Fi • Hot meal</div>
+              </div>
+              <div class="fare">
+                <span class="badge prem">Business Flex</span>
+                <div class="price">SAR 2,450</div>
+               <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+    <img style="width:22px; cursor:pointer;" src="https://cdn-icons-png.freepik.com/512/12172/12172790.png" alt="">
+    <a class="btn gold" href="#travellers">Choose</a>
+  </div>
+</div>
+          </div>
+        </div>
+
+        <div style="height:16px"></div>
+        <div class="card">
+          <div class="hd">Select your return flight — KHI → JED</div>
+          <div class="bd">
+            <div class="flight">
+              <div class="seg">
+                <div>
+                  <div class="time">10:10</div>
+                  <div class="city">KHI</div>
+                  <small>SV 703 • 3h 25m • Nonstop</small>
+                </div>
+                <div>—</div>
+                <div>
+                  <div class="time">12:35</div>
+                  <div class="city">JED</div>
+                  <small>Airbus A321</small>
+                </div>
+                <div class="pill">Changeable</div>
+              </div>
+              <div class="fare">
+  <span class="badge">Economy Light</span>
+  <div class="price">SAR 720</div>
+
+  <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+    <img style="width:22px; cursor:pointer;" src="https://cdn-icons-png.freepik.com/512/12172/12172790.png" alt="">
+    <a class="btn primary" href="#travellers">Choose</a>
+  </div>
+</div>
+
+            </div>
+          </div>
+        </div>
+      </main>
+      <aside class="summary card">
+        <div class="hd">Price summary</div>
+        <div class="bd">
+          <div class="row"><span>Outbound</span><strong>SAR 790</strong></div>
+          <div class="row"><span>Return</span><strong>SAR 720</strong></div>
+          <div class="row"><span>Taxes & fees</span><strong>SAR 240</strong></div>
+          <div class="row total"><span>Total</span><strong>SAR 1,750</strong></div>
+          <div style="height:8px"></div>
+          <span class="tag">Step 2 of 6</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- TRAVELLERS -->
+  <section id="travellers">
+    <div class="container layout">
+      <main>
+        <div class="card">
+          <div class="hd">Traveller details</div>
+          <div class="bd grid">
+            <div class="grid cols-3">
+              <div class="field">
+                <label for="title">Title</label>
+                <select id="title"><option>Mr</option><option>Ms</option><option>Mrs</option></select>
+              </div>
+              <div class="field">
+                <label for="fname">First name</label>
+                <input id="fname" value="Osama" placeholder="Osama" />
+              </div>
+              <div class="field">
+                <label for="lname">Last name</label>
+                <input id="lname" value="Farooqi" placeholder="Khan" />
+              </div>
+            </div>
+            <div class="grid cols-3">
+              <div class="field">
+                <label for="dob">Date of birth</label>
+                <input id="dob" value="1995-10-23" type="date" />
+              </div>
+              <div class="field">
+                <label for="nat">Nationality</label>
+                <input id="nat" value="Pakistani" placeholder="Pakistani" />
+              </div>
+              <div class="field">
+                <label for="doc">Passport no.</label>
+                <input id="doc" value="P12345678" placeholder="AB1234567" />
+              </div>
+            </div>
+            <div class="grid cols-2">
+              <div class="field">
+                <label for="email">Email</label>
+                <input id="email" type="email" value="osamafarooqi@gmail.com" placeholder="you@example.com" />
+              </div>
+              <div class="field">
+                <label for="phone">Phone</label>
+                <input id="phone" value="+92 312 456 113" placeholder="+92 3xx xxxxxx" />
+              </div>
+            </div>
+      
+            <div>
+              <a style="margin-top: 12px;" class="btn primary" href="#seats">Continue to seats</a>
+            </div>
+          </div>
+        </div>
+      </main>
+      <aside class="summary card">
+        <div class="hd">Price summary</div>
+        <div class="bd">
+          <div class="row"><span>Fare</span><strong>SAR 1,510</strong></div>
+          <div class="row"><span>Taxes & fees</span><strong>SAR 240</strong></div>
+          <div class="row total"><span>Total</span><strong>SAR 1,750</strong></div>
+          <div style="height:8px"></div>
+          <span class="tag">Step 3 of 6</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- SEATS -->
+  <section id="seats">
+    <div class="container layout">
+      <main>
+        <div class="card">
+          <div class="hd">Choose your seats — Boeing 787 (Demo)</div>
+          <div class="bd">
+            <div class="pills"><span class="pill">Window preferred</span><span class="pill">Extra legroom</span><span class="pill">Seat near front</span></div>
+            <div style="height:12px"></div>
+            <div class="seats" aria-label="Seat map">
+
+              <img  style="width: 55vw;" src="plan.JPG" alt="">
+            
+             
+            </div>
+            <div style="height:12px"></div>
+            <a class="btn primary" href="#extras">Continue to extras</a>
+          </div>
+        </div>
+      </main>
+      <aside class="summary card">
+        <div class="hd">Price summary</div>
+        <div class="bd">
+          <div class="row"><span>Fare</span><strong>SAR 1,510</strong></div>
+          <div class="row"><span>Seat selection</span><strong>SAR 60</strong></div>
+          <div class="row"><span>Taxes & fees</span><strong>SAR 240</strong></div>
+          <div class="row total"><span>Total</span><strong>SAR 1,810</strong></div>
+          <div style="height:8px"></div>
+          <span class="tag">Step 4 of 6</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- EXTRAS -->
+  <section id="extras">
+    <div class="container layout">
+      <main>
+        <div class="card">
+          <div class="hd">Add extras</div>
+          <div class="bd grid cols-2">
+            <div class="card">
+              <div class="bd">
+                <h3>Additional baggage</h3>
+                <p class="muted">Add 1× 23kg checked bag</p>
+                <div class="row"><span>Price</span><strong>SAR 120</strong></div>
+                <div style="height:10px"></div>
+                <a class="btn ghost" href="#extras">Add</a>
+              </div>
+            </div>
+            <div class="card">
+              <div class="bd">
+                <h3>Lounge access (JED)</h3>
+                <p class="muted">Alfursan lounge, up to 3 hours</p>
+                <div class="row"><span>Price</span><strong>SAR 180</strong></div>
+                <div style="height:10px"></div>
+                <a class="btn ghost" href="#extras">Add</a>
+              </div>
+            </div>
+            <div class="card">
+              <div class="bd">
+                <h3>Travel insurance</h3>
+                <p class="muted">Medical & cancellation cover</p>
+                <div class="row"><span>Price</span><strong>SAR 95</strong></div>
+                <div style="height:10px"></div>
+                <a class="btn ghost" href="#extras">Add</a>
+              </div>
+            </div>
+            <div class="card">
+              <div class="bd">
+                <h3>On-board Wi‑Fi</h3>
+                <p class="muted">Full‑flight pass</p>
+                <div class="row"><span>Price</span><strong>SAR 35</strong></div>
+                <div style="height:10px"></div>
+                <a class="btn ghost" href="#extras">Add</a>
+              </div>
+            </div>
+            <div style="grid-column:1/-1"></div>
+            <a class="btn primary" href="#payment">Proceed to payment</a>
+          </div>
+        </div>
+      </main>
+      <aside class="summary card">
+        <div class="hd">Price summary</div>
+        <div class="bd">
+          <div class="row"><span>Fare + seats</span><strong>SAR 1,810</strong></div>
+          <div class="row"><span>Extras</span><strong>SAR 0</strong></div>
+          <div class="row total"><span>Total</span><strong>SAR 1,810</strong></div>
+          <div style="height:8px"></div>
+          <span class="tag">Step 5 of 6</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- PAYMENT -->
+  <section id="payment">
+    <div class="container layout">
+      <main>
+        <div class="card">
+          <div class="hd">Payment</div>
+          <div class="bd grid cols-2">
+            <div class="grid">
+              <div class="field">
+                <label for="cardName">Name on card</label>
+                <input id="cardName"  value="Osama Farooqi" placeholder="OSAMA Farooqi" />
+              </div>
+              <div class="grid cols-2">
+                <div class="field">
+                  <label for="cardNo">Card number</label>
+                  <input id="cardNo" value="4242 4242 4242 4242" inputmode="numeric" placeholder="•••• •••• •••• ••••" />
+                </div>
+                <div class="grid cols-2">
+                  <div class="field">
+                    <label for="exp">Expiry</label>
+                    <input id="exp"  value="11/30" placeholder="MM/YY" />
+                  </div>
+                  <div class="field">
+                    <label for="cvv">CVV</label>
+                    <input id="cvv" value="783" placeholder="•••" />
+                  </div>
+                </div>
+              </div>
+              <div  class="field"><label> <input type="checkbox"/>Save card for next time</label></div>
+
+              
+              
+            </div>
+            <div  style="margin-top: 12px;" class="card">
+              <div class="hd">Billing address</div>
+              <div class="bd grid">
+                <div class="grid cols-2">
+                  <div class="field"><label for="addr1">Address line 1</label><input id="addr1" value="Al Noor Avenue" placeholder="Street, area" /></div>
+                  <div class="field"><label for="addr2">Address line 2</label><input id="addr2" placeholder="(optional)" /></div>
+                </div>
+                <div class="grid cols-3">
+                  <div class="field"><label for="city">City</label><input id="city" value="Karachi" placeholder="Karachi" /></div>
+                  <div class="field"><label for="state">State</label><input id="state"  value="Sindh" placeholder="Sindh" /></div>
+                  <div class="field"><label for="zip">ZIP</label><input id="zip" value="74000" placeholder="74000" /></div>
+                </div>
+                <div class="field"><label for="country">Country</label><input id="country" value="Pakistan" /></div>
+              </div>
+            </div>
+            <a class="btn primary" href="#confirm">Pay now</a>
+          </div>
+        </div>
+      </main>
+      <aside class="summary card">
+        <div class="hd">Total to pay</div>
+        <div class="bd">
+          <div class="row total"><span>Total</span><strong>SAR 1,810</strong></div>
+          <div style="height:8px"></div>
+          <span class="tag">Step 6 of 6</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- CONFIRMATION -->
+  <section id="confirm">
+    <div class="container layout">
+      <main>
+        <div class="card">
+          <div class="hd">Booking confirmed</div>
+          <div class="bd grid">
+            <p class="muted">Thanks for testing the Saudia booking flow demo. In a real app, you would now see your PNR, e‑ticket numbers, and an email summary.</p>
+            <div class="grid cols-3">
+              <div class="note">
+                <strong>PNR:</strong> AB12CD<br>
+                <strong>Itinerary:</strong> LDN ⇄ JED<br>
+                <strong>Dates:</strong> 21–10 Oct 2025
+              </div>
+              <div  style="margin-top: 12px;" class="note">
+                <strong>Passengers:</strong> 1 Adult<br>
+                <strong>Cabin:</strong> Economy<br>
+                <strong>Seats:</strong> 2A
+              </div>
+              <div style="margin-top: 12px;" class="note">
+                <strong>Total paid:</strong> SAR 1,810<br>
+                <strong>Method:</strong> Visa **** 4242
+              </div>
+            </div>
+            <div style="margin-top: 20px;" class="pills">
+              <a class="btn ghost" href="#search">Back to home</a>
+              <a class="btn ghost" href="#">Download receipt</a>
+            </div>
+          </div>
+        </div>
+      </main>
+      <aside class="summary card">
+        <div class="hd">What next?</div>
+        <div class="bd">
+          <div class="row"><span>Manage booking</span><strong>Check-in opens 24h prior</strong></div>
+          <div class="row"><span>Baggage</span><strong>1 × 23kg</strong></div>
+          <div class="row"><span>Special meals</span><strong>Available</strong></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+ 
+  <!-- Default state: if no hash, show #search -->
+  <script>
+    (function(){
+      if(!location.hash){ location.hash = '#search'; }
+    })();
+  </script>
+</body>
+</html>
+
